@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Security Log Dashboard</title>
     <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
 <body>
     <h1>Security Log Analysis & Threat Detection Dashboard</h1>
@@ -20,6 +21,23 @@
     <script>
     const form = document.getElementById('uploadForm');
     const results = document.getElementById('results');
+
+    const palette = ['#38bdf8', '#f87171', '#fbbf24', '#4ade80', '#a78bfa', '#fb923c', '#2dd4bf', '#f472b6', '#94a3b8', '#facc15'];
+    let charts = [];
+
+    if (typeof Chart !== 'undefined') {
+        Chart.defaults.color = '#e2e8f0';
+        Chart.defaults.borderColor = '#334155';
+    }
+
+    const el = (tag, cls, text) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+    };
+
+    const pct = (n, total) => (total ? (n / total * 100).toFixed(1) + '%' : '0%');
 
     const download = (filename, text, type) => {
         const blob = new Blob([text], { type });
@@ -42,9 +60,15 @@
         L.push(`  Errors: ${d.levels.ERROR}  Warnings: ${d.levels.WARN}  Info: ${d.levels.INFO}`);
         L.push(`  Failed / denied events: ${d.failedCount}`);
         L.push('');
+        L.push('STATISTICS');
+        L.push(`  Unique IPs: ${d.stats.uniqueIps}   Unique users: ${d.stats.uniqueUsers}`);
+        L.push(`  Login failures: ${d.stats.loginFailed}   Login successes: ${d.stats.loginSuccess}`);
+        L.push(`  Failure rate: ${d.stats.failureRate}%`);
+        L.push(`  Peak hour: ${d.stats.peakHour} (${d.stats.peakCount} failures)`);
+        L.push('');
         L.push('EVENTS BY TYPE');
         Object.entries(d.eventCounts).sort((a, b) => b[1] - a[1])
-            .forEach(([name, n]) => L.push(`  ${name}: ${n}`));
+            .forEach(([name, n]) => L.push(`  ${name}: ${n} (${pct(n, d.totalLines)})`));
         L.push('');
         L.push('IP RISK LEVELS');
         if (d.ipRisk.length) {
@@ -65,8 +89,8 @@
     };
 
     const buildCsv = (d) => {
-        const rows = ['ip,failures,risk,possible_compromise'];
-        d.ipRisk.forEach(s => rows.push(`${s.ip},${s.count},${s.risk},${s.compromised ? 'YES' : 'NO'}`));
+        const rows = ['ip,failures,successes,failure_rate_percent,risk,possible_compromise'];
+        d.ipTable.forEach(s => rows.push(`${s.ip},${s.failures},${s.successes},${s.failureRate},${s.risk},${s.compromised ? 'YES' : 'NO'}`));
         return rows.join('\r\n');
     };
 
@@ -80,43 +104,58 @@
             const d = await res.json();
             if (d.error) { results.textContent = d.error; return; }
 
+            charts.forEach(c => c.destroy());
+            charts = [];
             results.innerHTML = '';
 
             // textContent (not innerHTML) so log lines can't inject HTML/scripts
             const card = (title, rows, extraClass) => {
-                const div = document.createElement('div');
-                div.className = 'card' + (extraClass ? ' ' + extraClass : '');
-                const h = document.createElement('h3');
-                h.textContent = title;
-                div.appendChild(h);
+                const div = el('div', 'card' + (extraClass ? ' ' + extraClass : ''));
+                div.appendChild(el('h3', null, title));
                 rows.forEach(r => {
-                    const p = document.createElement('p');
-                    if (typeof r === 'object') {
-                        p.textContent = r.text;
-                        p.className = r.cls;
-                    } else {
-                        p.textContent = r;
-                    }
-                    div.appendChild(p);
+                    if (typeof r === 'object') div.appendChild(el('p', r.cls, r.text));
+                    else div.appendChild(el('p', null, r));
                 });
                 results.appendChild(div);
             };
 
-            // Download buttons
-            const actions = document.createElement('div');
-            actions.className = 'actions';
-            const txtBtn = document.createElement('button');
+            const tableCard = (title, headers, rows) => {
+                const div = el('div', 'card');
+                div.appendChild(el('h3', null, title));
+                const wrap = el('div', 'table-wrap');
+                const table = el('table');
+                const thead = el('thead');
+                const trh = el('tr');
+                headers.forEach(h => trh.appendChild(el('th', null, h)));
+                thead.appendChild(trh);
+                table.appendChild(thead);
+                const tbody = el('tbody');
+                rows.forEach(r => {
+                    const tr = el('tr');
+                    r.forEach(c => {
+                        const cell = typeof c === 'object' ? c : { text: c };
+                        tr.appendChild(el('td', cell.cls, String(cell.text)));
+                    });
+                    tbody.appendChild(tr);
+                });
+                table.appendChild(tbody);
+                wrap.appendChild(table);
+                div.appendChild(wrap);
+                results.appendChild(div);
+            };
+
+            // ---- Download buttons ----
+            const actions = el('div', 'actions');
+            const txtBtn = el('button', null, 'Download report (.txt)');
             txtBtn.type = 'button';
-            txtBtn.textContent = 'Download report (.txt)';
             txtBtn.onclick = () => download('security-report.txt', buildTextReport(d, fileName), 'text/plain');
-            const csvBtn = document.createElement('button');
+            const csvBtn = el('button', null, 'Download IP table (.csv)');
             csvBtn.type = 'button';
-            csvBtn.textContent = 'Download IP table (.csv)';
             csvBtn.onclick = () => download('ip-risk.csv', buildCsv(d), 'text/csv');
             actions.append(txtBtn, csvBtn);
             results.appendChild(actions);
 
-            // Alert card first so it can't be missed
+            // ---- Alert card first ----
             if (d.compromises.length) {
                 const rows = [];
                 d.compromises.forEach(c => {
@@ -128,25 +167,105 @@
                 card('Possible compromise', ['None detected']);
             }
 
-            card('Summary', [
-                `File: ${fileName}`,
-                `Total lines: ${d.totalLines}`,
-                `Errors: ${d.levels.ERROR}  |  Warnings: ${d.levels.WARN}  |  Info: ${d.levels.INFO}`,
-                `Failed / denied events: ${d.failedCount}`
+            // ---- Statistics table ----
+            tableCard('Summary statistics', ['Metric', 'Value'], [
+                ['File', fileName],
+                ['Total log lines', d.totalLines],
+                ['Unique IP addresses', d.stats.uniqueIps],
+                ['Unique users', d.stats.uniqueUsers],
+                ['Login successes', d.stats.loginSuccess],
+                ['Login failures', d.stats.loginFailed],
+                ['Failure rate', d.stats.failureRate + '%'],
+                ['Peak failure hour', d.stats.peakHour === 'N/A' ? 'N/A' : `${d.stats.peakHour} (${d.stats.peakCount} failures)`],
+                ['Top attacker IP', d.stats.topAttacker]
             ]);
 
-            card('Events by type',
-                Object.entries(d.eventCounts)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([name, n]) => `${name}: ${n}  ${'█'.repeat(Math.round(n / d.totalLines * 40))}`));
+            // ---- Charts ----
+            const grid = el('div', 'chart-grid');
+            results.appendChild(grid);
 
-            card('IP risk levels',
-                d.ipRisk.length
-                    ? d.ipRisk.map(s => ({
-                        text: `[${s.risk}] ${s.ip}: ${s.count} failures${s.compromised ? '  ⚠ login succeeded' : ''}`,
-                        cls: 'risk-' + s.risk.toLowerCase()
-                    }))
-                    : ['None detected']);
+            const chartCard = (title, wide) => {
+                const div = el('div', 'card chart-card' + (wide ? ' wide' : ''));
+                div.appendChild(el('h3', null, title));
+                grid.appendChild(div);
+                return div;
+            };
+
+            const pie = (title, labels, values, colors) => {
+                const div = chartCard(title);
+                if (typeof Chart === 'undefined') { div.appendChild(el('p', null, 'Chart library failed to load (check your internet connection).')); return; }
+                if (!values.some(v => v > 0)) { div.appendChild(el('p', null, 'No data')); return; }
+                const box = el('div', 'chart-box');
+                const canvas = document.createElement('canvas');
+                box.appendChild(canvas);
+                div.appendChild(box);
+                charts.push(new Chart(canvas, {
+                    type: 'pie',
+                    data: { labels, datasets: [{ data: values, backgroundColor: colors || palette, borderColor: '#1e293b', borderWidth: 2 }] },
+                    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+                }));
+            };
+
+            pie('Severity distribution', ['Error', 'Warning', 'Info'],
+                [d.levels.ERROR, d.levels.WARN, d.levels.INFO], ['#f87171', '#fbbf24', '#38bdf8']);
+
+            pie('Login success vs failed', ['Successful', 'Failed'],
+                [d.stats.loginSuccess, d.stats.loginFailed], ['#4ade80', '#f87171']);
+
+            const events = Object.entries(d.eventCounts).sort((a, b) => b[1] - a[1]);
+            pie('Events by type', events.map(e => e[0]), events.map(e => e[1]));
+
+            const topIps = d.ipRisk.slice(0, 8);
+            pie('Failed attempts by IP', topIps.map(s => s.ip), topIps.map(s => s.count));
+
+            // Failed logins per hour (bar chart)
+            const tl = chartCard('Failed logins per hour', true);
+            if (typeof Chart === 'undefined') {
+                tl.appendChild(el('p', null, 'Chart library failed to load.'));
+            } else if (!d.timeline.length) {
+                tl.appendChild(el('p', null, 'No timestamps found in this log'));
+            } else {
+                const box = el('div', 'chart-box');
+                const canvas = document.createElement('canvas');
+                box.appendChild(canvas);
+                tl.appendChild(box);
+                charts.push(new Chart(canvas, {
+                    type: 'bar',
+                    data: {
+                        labels: d.timeline.map(t => t.hour),
+                        datasets: [{ label: 'Failed logins', data: d.timeline.map(t => t.failures), backgroundColor: '#f87171' }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                    }
+                }));
+            }
+
+            // ---- Tables ----
+            tableCard('IP statistics',
+                ['IP address', 'Failures', 'Successes', 'Failure rate', 'Risk', 'Status'],
+                d.ipTable.length
+                    ? d.ipTable.map(s => [
+                        s.ip,
+                        s.failures,
+                        s.successes,
+                        s.failureRate + '%',
+                        { text: s.risk, cls: 'risk-' + s.risk.toLowerCase() },
+                        s.compromised ? { text: '⚠ Login succeeded', cls: 'risk-high' } : 'OK'
+                    ])
+                    : [['No IP addresses found', '', '', '', '', '']]);
+
+            tableCard('Events by type',
+                ['Event', 'Count', 'Share'],
+                events.map(([name, n]) => [name, n, pct(n, d.totalLines)]));
+
+            tableCard('Top targeted users',
+                ['User', 'Failed attempts', 'Share of failures'],
+                d.topUsers.length
+                    ? d.topUsers.map(u => [u.user, u.failures, pct(u.failures, d.failedCount)])
+                    : [['None', '', '']]);
 
             card('Recent failures',
                 d.recentFailures.length ? d.recentFailures : ['None']);
