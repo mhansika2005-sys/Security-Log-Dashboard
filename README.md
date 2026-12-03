@@ -80,4 +80,4 @@ To provide a simple way to monitor login activities, analyze security logs, and 
 
 - **GitHub:** [mhansika2005-sys](https://github.com/mhansika2005-sys)
 - **LinkedIn:** [hamsika-reddy](https://www.linkedin.com/in/hamsika-reddy/)
-- **Email:** [m.hamsika2005@gmail.com](mailto:m.hamsika2005@gmail.com)
+- **Email:** [m.hansika2005@gmail.com](mailto:m.hansika2005@gmail.com)
