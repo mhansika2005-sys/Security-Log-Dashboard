@@ -21,7 +21,6 @@ The Security Log Dashboard helps monitor and analyze security log files. It proc
 - JavaScript
 - HTML
 - Express.js
-- Multer (if used in the project)
 
 ## 📂 Project Structure
 
