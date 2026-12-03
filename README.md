@@ -37,7 +37,7 @@ Security-Log-Dashboard/
 │   └── style.css
 │
 ├── screenshots/
-│   └── compromise-alert.png
+│   └── compromise-alert.jpg
 │
 ├── server.js
 ├── package.json
@@ -94,7 +94,7 @@ Each line should contain an event name in capitals with an underscore (for examp
 - **`sample.txt`** – mixed security events; flags three IPs with repeated failed logins.
 - **`test-attack.log`** – a brute-force scenario where `10.10.10.5` fails 8 times and then logs in successfully, which triggers the compromise alert.
 
-![Compromise alert](screenshots/compromise-alert.png)
+![Compromise alert](screenshots/compromise-alert.jpg)
 
 ## 🔧 Customizing Detection
 
