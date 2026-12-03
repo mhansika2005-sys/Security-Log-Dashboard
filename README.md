@@ -96,6 +96,8 @@ Each line should contain an event name in capitals with an underscore (for examp
 
 ![Compromise alert](screenshots/compromise-alert.jpg)
 
+![Charts and statistics](screenshots/charts.jpg)
+
 ## 🔧 Customizing Detection
 
 In `server.js`:
