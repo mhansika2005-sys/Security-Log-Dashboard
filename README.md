@@ -1,78 +1,99 @@
 # 🔐 Security Log Dashboard
 
-A web-based security log monitoring and analysis dashboard built using Node.js, JavaScript, and HTML.
+A web-based security log monitoring and analysis application developed using Node.js, Express.js, JavaScript, HTML, and Multer.
 
 ## 📌 Project Overview
 
-The Security Log Dashboard helps monitor and analyze security log files. It processes login activities and displays successful and failed login attempts to help identify suspicious activity.
+Security Log Dashboard is a web application that allows users to upload security log files and analyze login activities.
+
+It counts successful and failed login attempts and identifies possible brute-force activity based on repeated failed login attempts.
 
 ## ✨ Features
 
-- Upload security log files.
-- Read and analyze login activities.
-- Identify successful login attempts.
-- Detect failed login attempts.
-- Highlight repeated failed login attempts.
-- Display security log information through a web interface.
+- Upload security log files through a web interface.
+- Process uploaded log files.
+- Count successful login attempts.
+- Count failed login attempts.
+- Identify possible brute-force activity when failed login attempts reach five or more.
+- Display login statistics and threat alerts.
 
 ## 🛠️ Technologies Used
 
-- **Node.js** – Backend runtime environment
-- **Express.js** – Backend web framework
-- **Multer** – File upload handling middleware
-- **JavaScript** – Application logic
-- **HTML** – User interface
+- **Node.js** – Backend runtime environment.
+- **Express.js** – Web application framework.
+- **Multer** – File upload handling.
+- **JavaScript** – Application logic.
+- **HTML** – Frontend structure.
 
 ## 📂 Project Structure
 
 ```text
 Security-Log-Dashboard/
+│
 ├── public/
 │   └── index.html
+│
 ├── server.js
 ├── package.json
 ├── package-lock.json
 ├── sample.txt
-└── .gitignore
+├── .gitignore
+└── README.md
 ```
 
 ## ⚙️ Installation and Setup
 
-1. Clone the repository:
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/mhansika2005-sys/Security-Log-Dashboard.git
 ```
 
-2. Open the project folder:
+### 2. Navigate to the project directory
 
 ```bash
 cd Security-Log-Dashboard
 ```
 
-3. Install dependencies:
+### 3. Install dependencies
 
 ```bash
 npm install
 ```
 
-4. Start the application using the start command defined in `package.json`.
+### 4. Create the uploads folder
 
-5. Open your browser at the localhost address displayed by the server.
+```bash
+mkdir uploads
+```
+
+### 5. Start the application
+
+```bash
+node server.js
+```
+
+### 6. Open the application
+
+Open your browser and visit:
+
+```text
+http://localhost:3000
+```
 
 ## 🧪 Sample Log Analysis
 
-The project includes sample security logs containing:
+The project includes sample security log data containing:
 
-- Successful login events
-- Failed login events
-- User information
-- IP addresses
-- Timestamps
+- Successful login events.
+- Failed login events.
+- User information.
+- IP addresses.
+- Timestamps.
 
-## 🎯 Objective
+## 🎯 Project Objective
 
-To provide a simple way to monitor login activities, analyze security logs, and identify potentially suspicious login patterns.
+To develop a simple security log analysis application that monitors login activities, summarizes authentication events, and highlights potentially suspicious login patterns.
 
 ## 👩‍💻 Developed By
 
