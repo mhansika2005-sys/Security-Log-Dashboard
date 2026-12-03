@@ -17,10 +17,11 @@ The Security Log Dashboard helps monitor and analyze security log files. It proc
 
 ## 🛠️ Technologies Used
 
-- Node.js
-- JavaScript
-- HTML
-- Express.js
+- **Node.js** – Backend runtime environment
+- **Express.js** – Backend web framework
+- **Multer** – File upload handling middleware
+- **JavaScript** – Application logic
+- **HTML** – User interface
 
 ## 📂 Project Structure
 
