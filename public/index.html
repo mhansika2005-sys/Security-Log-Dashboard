@@ -1,16 +1,160 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Security Log Dashboard</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <h1>Security Log Analysis & Threat Detection Dashboard</h1>
 
-    <h3>Upload Log File</h3>
-
-    <form action="/upload" method="POST" enctype="multipart/form-data">
+    <form id="uploadForm">
+        <h3>Upload Log File</h3>
         <input type="file" name="logfile" required>
-        <button type="submit">Upload</button>
+        <button type="submit">Analyze</button>
     </form>
+
+    <div id="results"></div>
+
+    <script>
+    const form = document.getElementById('uploadForm');
+    const results = document.getElementById('results');
+
+    const download = (filename, text, type) => {
+        const blob = new Blob([text], { type });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    };
+
+    const buildTextReport = (d, fileName) => {
+        const L = [];
+        L.push('SECURITY LOG ANALYSIS REPORT');
+        L.push('Generated: ' + new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC');
+        L.push('File: ' + fileName);
+        L.push('='.repeat(50));
+        L.push('');
+        L.push('SUMMARY');
+        L.push(`  Total lines: ${d.totalLines}`);
+        L.push(`  Errors: ${d.levels.ERROR}  Warnings: ${d.levels.WARN}  Info: ${d.levels.INFO}`);
+        L.push(`  Failed / denied events: ${d.failedCount}`);
+        L.push('');
+        L.push('EVENTS BY TYPE');
+        Object.entries(d.eventCounts).sort((a, b) => b[1] - a[1])
+            .forEach(([name, n]) => L.push(`  ${name}: ${n}`));
+        L.push('');
+        L.push('IP RISK LEVELS');
+        if (d.ipRisk.length) {
+            d.ipRisk.forEach(s => L.push(`  [${s.risk}] ${s.ip}: ${s.count} failures${s.compromised ? '  <-- POSSIBLE COMPROMISE' : ''}`));
+        } else L.push('  None detected');
+        L.push('');
+        L.push('POSSIBLE COMPROMISES (successful login after repeated failures)');
+        if (d.compromises.length) {
+            d.compromises.forEach(c => {
+                L.push(`  ${c.ip} (user: ${c.user}) succeeded after ${c.failuresBefore} failures`);
+                L.push(`    ${c.line}`);
+            });
+        } else L.push('  None detected');
+        L.push('');
+        L.push('RECENT FAILURES');
+        d.recentFailures.forEach(l => L.push('  ' + l));
+        return L.join('\r\n');
+    };
+
+    const buildCsv = (d) => {
+        const rows = ['ip,failures,risk,possible_compromise'];
+        d.ipRisk.forEach(s => rows.push(`${s.ip},${s.count},${s.risk},${s.compromised ? 'YES' : 'NO'}`));
+        return rows.join('\r\n');
+    };
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        results.textContent = 'Analyzing...';
+        const fileName = form.logfile.files[0] ? form.logfile.files[0].name : 'log';
+
+        try {
+            const res = await fetch('/upload', { method: 'POST', body: new FormData(form) });
+            const d = await res.json();
+            if (d.error) { results.textContent = d.error; return; }
+
+            results.innerHTML = '';
+
+            // textContent (not innerHTML) so log lines can't inject HTML/scripts
+            const card = (title, rows, extraClass) => {
+                const div = document.createElement('div');
+                div.className = 'card' + (extraClass ? ' ' + extraClass : '');
+                const h = document.createElement('h3');
+                h.textContent = title;
+                div.appendChild(h);
+                rows.forEach(r => {
+                    const p = document.createElement('p');
+                    if (typeof r === 'object') {
+                        p.textContent = r.text;
+                        p.className = r.cls;
+                    } else {
+                        p.textContent = r;
+                    }
+                    div.appendChild(p);
+                });
+                results.appendChild(div);
+            };
+
+            // Download buttons
+            const actions = document.createElement('div');
+            actions.className = 'actions';
+            const txtBtn = document.createElement('button');
+            txtBtn.type = 'button';
+            txtBtn.textContent = 'Download report (.txt)';
+            txtBtn.onclick = () => download('security-report.txt', buildTextReport(d, fileName), 'text/plain');
+            const csvBtn = document.createElement('button');
+            csvBtn.type = 'button';
+            csvBtn.textContent = 'Download IP table (.csv)';
+            csvBtn.onclick = () => download('ip-risk.csv', buildCsv(d), 'text/csv');
+            actions.append(txtBtn, csvBtn);
+            results.appendChild(actions);
+
+            // Alert card first so it can't be missed
+            if (d.compromises.length) {
+                const rows = [];
+                d.compromises.forEach(c => {
+                    rows.push({ text: `${c.ip} logged in as "${c.user}" after ${c.failuresBefore} failed attempts`, cls: 'risk-high' });
+                    rows.push(c.line);
+                });
+                card('⚠ Possible compromise', rows, 'alert');
+            } else {
+                card('Possible compromise', ['None detected']);
+            }
+
+            card('Summary', [
+                `File: ${fileName}`,
+                `Total lines: ${d.totalLines}`,
+                `Errors: ${d.levels.ERROR}  |  Warnings: ${d.levels.WARN}  |  Info: ${d.levels.INFO}`,
+                `Failed / denied events: ${d.failedCount}`
+            ]);
+
+            card('Events by type',
+                Object.entries(d.eventCounts)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([name, n]) => `${name}: ${n}  ${'█'.repeat(Math.round(n / d.totalLines * 40))}`));
+
+            card('IP risk levels',
+                d.ipRisk.length
+                    ? d.ipRisk.map(s => ({
+                        text: `[${s.risk}] ${s.ip}: ${s.count} failures${s.compromised ? '  ⚠ login succeeded' : ''}`,
+                        cls: 'risk-' + s.risk.toLowerCase()
+                    }))
+                    : ['None detected']);
+
+            card('Recent failures',
+                d.recentFailures.length ? d.recentFailures : ['None']);
+
+        } catch (err) {
+            results.textContent = 'Something went wrong: ' + err.message;
+        }
+    });
+    </script>
 </body>
 </html>

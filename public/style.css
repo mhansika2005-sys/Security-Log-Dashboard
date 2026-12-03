@@ -1,0 +1,76 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 40px 20px;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+h1 {
+  text-align: center;
+  color: #38bdf8;
+  margin-bottom: 40px;
+}
+
+h3 { margin-top: 0; }
+
+form {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 10px;
+}
+
+input[type="file"] {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 10px;
+  background: #0f172a;
+  border: 1px dashed #475569;
+  border-radius: 6px;
+  color: #e2e8f0;
+}
+
+button {
+  width: 100%;
+  padding: 10px;
+  background: #0ea5e9;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:hover { background: #0284c7; }
+
+#results { max-width: 700px; margin: 24px auto; }
+
+.card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 16px 24px;
+  margin-bottom: 16px;
+}
+
+.card p {
+  margin: 6px 0;
+  font-family: Consolas, monospace;
+  font-size: 14px;
+  word-break: break-all;
+}
+
+.card.alert { border: 1px solid #f87171; background: #2a1a1f; }
+
+.risk-high { color: #f87171; font-weight: bold; }
+.risk-medium { color: #fbbf24; }
+.risk-low { color: #4ade80; }
+
+.actions { display: flex; gap: 12px; margin-bottom: 16px; }
+.actions button { width: auto; flex: 1; }
